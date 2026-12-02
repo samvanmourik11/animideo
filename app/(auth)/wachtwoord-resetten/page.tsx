@@ -79,7 +79,12 @@ export default function ResetPasswordPage() {
     const { error } = await supabase.auth.updateUser({ password });
 
     if (error) {
-      setError(error.message);
+      setError(
+        /different from the old/i.test(error.message) ? "Dit is je huidige wachtwoord. Kies een ander wachtwoord, of log gewoon in met dit wachtwoord."
+        : /weak|at least|characters/i.test(error.message) ? "Dit wachtwoord is te zwak. Kies een langer wachtwoord met letters en cijfers."
+        : /session|expired|invalid/i.test(error.message) ? "De link is verlopen. Vraag een nieuwe reset-link aan."
+        : "Opslaan lukte niet. Probeer het opnieuw of mail naar info@jouwanimatievideo.nl."
+      );
       setLoading(false);
       return;
     }

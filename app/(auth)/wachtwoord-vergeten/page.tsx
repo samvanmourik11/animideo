@@ -17,12 +17,19 @@ export default function ForgotPasswordPage() {
 
     const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? window.location.origin;
     const supabase = createClient();
-    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+    const adres = email.trim().toLowerCase();
+    const { error } = await supabase.auth.resetPasswordForEmail(adres, {
       redirectTo: `${appUrl}/wachtwoord-resetten`,
     });
 
-    if (error) {
-      setError(error.message);
+    // Nog een keer geklikt binnen een minuut: de eerste mail is al onderweg. Geen
+    // Engelse foutmelding tonen, gewoon het 'check je inbox'-scherm.
+    if (error && !/only request this after|rate limit/i.test(error.message)) {
+      setError(
+        /invalid format|validate email/i.test(error.message)
+          ? "Dit e-mailadres klopt niet. Controleer het nog even."
+          : "Versturen lukte niet. Probeer het over een minuut opnieuw of mail naar info@jouwanimatievideo.nl."
+      );
       setLoading(false);
       return;
     }
@@ -43,7 +50,7 @@ export default function ForgotPasswordPage() {
               Als er een account bestaat met <strong className="text-tekst">{email}</strong>, ontvang je binnen een paar minuten een mail met een link om een nieuw wachtwoord in te stellen.
             </p>
             <p className="text-tekst-3 text-xs mt-3">
-              Geen mail na een paar minuten? Check je spam-map of probeer het opnieuw.
+              Geen mail na een paar minuten? Check je spam-map, en of dit het adres is waarmee je je account hebt aangemaakt. Vraag je meerdere keren een link aan, gebruik dan altijd de nieuwste mail.
             </p>
           </div>
           <p className="text-center text-sm text-tekst-3 mt-5">
