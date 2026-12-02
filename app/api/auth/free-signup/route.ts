@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/service";
+import { mailWelkom } from "@/lib/welkom/mail";
 
 /**
  * Gratis account aanmaken via een GEHEIME link (voor traject-klanten e.d.).
@@ -91,6 +92,9 @@ export async function POST(req: NextRequest) {
       reason: `Uitnodigingslink: ${grant.credits} credits (${grant.plan})`,
     });
   }
+
+  const mailFout = await mailWelkom(normalized);
+  if (mailFout) console.error("[welkomstmail]", mailFout);
 
   return NextResponse.json({ ok: true });
 }

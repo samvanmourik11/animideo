@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/service";
+import { mailWelkom } from "@/lib/welkom/mail";
 
 /**
  * Guest-signup zonder mailbevestiging.
@@ -56,6 +57,9 @@ export async function POST(req: NextRequest) {
       { status: already ? 409 : 500 }
     );
   }
+
+  const mailFout = await mailWelkom(normalized);
+  if (mailFout) console.error("[welkomstmail]", mailFout);
 
   return NextResponse.json({ ok: true });
 }
