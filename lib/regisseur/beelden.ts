@@ -6,6 +6,24 @@
 
 export const MAX_BEELDEN = 20;
 
+// Claude weigert ook losse beelden boven 8000 px, en bij veel beelden al boven 2000-3000 px.
+// Fotografen uploaden zulke foto's gewoon (Peter van Aalst, 03-12-2026: hele project vast).
+// Foto's uit onze eigen opslag gaan daarom altijd verkleind mee via de beeldomzetting van
+// Supabase: lange zijde hooguit 1568 px, wat Claude toch al als maximum aanhoudt.
+const OPSLAG = "/storage/v1/object/public/";
+export function verkleinUrl(url: string): string {
+  try {
+    const u = new URL(url);
+    if (!u.hostname.endsWith(".supabase.co") || !u.pathname.startsWith(OPSLAG)) return url;
+    if (!/\.(jpe?g|png|webp)$/i.test(u.pathname)) return url;
+    u.pathname = u.pathname.replace(OPSLAG, "/storage/v1/render/image/public/");
+    u.search = "?width=1568&height=1568&resize=contain";
+    return u.toString();
+  } catch {
+    return url;
+  }
+}
+
 type Blok = { type?: string; source?: { type?: string; url?: string }; content?: unknown };
 type Bericht = { role: string; content: unknown };
 
@@ -21,6 +39,8 @@ export function beperkBeelden<T extends Bericht>(berichten: T[], max = MAX_BEELD
         if (teller > max) {
           const url = b.source?.type === "url" ? b.source.url : undefined;
           uit[i] = { type: "text", text: url ? `(Eerder getoond beeld: ${url})` : "(Eerder getoond beeld.)" } as Blok;
+        } else if (b.source?.type === "url" && b.source.url) {
+          uit[i] = { ...b, source: { ...b.source, url: verkleinUrl(b.source.url) } };
         }
       } else if (b?.type === "tool_result" && Array.isArray(b.content)) {
         uit[i] = { ...b, content: vervang(b.content as Blok[]) };

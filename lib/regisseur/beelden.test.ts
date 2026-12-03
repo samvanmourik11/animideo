@@ -22,3 +22,14 @@ describe("beperkBeelden", () => {
     expect(beperkBeelden(berichten)).toEqual(berichten);
   });
 });
+
+import { verkleinUrl } from "./beelden";
+describe("verkleinUrl", () => {
+  it("zet eigen opslagfoto's om naar een verkleinde versie", () => {
+    expect(verkleinUrl("https://abc.supabase.co/storage/v1/object/public/scene-assets/u/creaties/x.jpg"))
+      .toBe("https://abc.supabase.co/storage/v1/render/image/public/scene-assets/u/creaties/x.jpg?width=1568&height=1568&resize=contain");
+  });
+  it("laat andere adressen met rust", () => {
+    expect(verkleinUrl("https://fal.media/files/x.png")).toBe("https://fal.media/files/x.png");
+  });
+});
