@@ -9,6 +9,7 @@ import { CREATIES_GEWIJZIGD } from "@/components/app-shell/Zijbalk";
 import { useCreaties } from "@/components/creaties/gebruik-creaties";
 import { BrowserMelding, useBrowserVideo } from "@/components/motion/BrowserVideo";
 import { regels } from "@/lib/regisseur/weergave";
+import { downloadLink } from "@/lib/creaties/download";
 import { createClient } from "@/lib/supabase/client";
 
 // De Regisseur: één chat waarin Claude het werk plant en de gereedschappen van de app
@@ -51,7 +52,18 @@ function MetVet({ tekst }: { tekst: string }) {
     // Ook links binnen de app (/studios/social/…), die de Regisseur zelf meegeeft.
     stuk.split(/(\[[^\]]+\]\((?:https:\/\/|\/)[^)\s]*\))/g).map((deel, j) => {
       const m = deel.match(/^\[([^\]]+)\]\(((?:https:\/\/|\/)[^)\s]*)\)$/);
-      return m ? <a key={`${sleutel}-${j}`} href={m[2]} {...(m[2].startsWith("/") ? {} : { target: "_blank", rel: "noreferrer" })} className="text-blue-500 underline">{m[1]}</a> : <span key={`${sleutel}-${j}`}>{deel}</span>;
+      if (!m) return <span key={`${sleutel}-${j}`}>{deel}</span>;
+      // Een link naar een bestand in onze opslag opent alleen een tabblad waarin de video
+      // afspeelt; daar kun je niets mee opslaan. Daarom staat er een echte downloadknop naast.
+      const bestand = m[2].includes("/storage/v1/object/public/");
+      return (
+        <span key={`${sleutel}-${j}`}>
+          <a href={m[2]} {...(m[2].startsWith("/") ? {} : { target: "_blank", rel: "noreferrer" })} className="text-blue-500 underline">{m[1]}</a>
+          {bestand && (
+            <a href={downloadLink(m[2], m[1])} download target="_blank" rel="noreferrer" className="n-knop2 !py-1 !px-2.5 text-xs ml-2 align-middle no-underline whitespace-nowrap">⬇️ Downloaden</a>
+          )}
+        </span>
+      );
     });
   return (
     <>
