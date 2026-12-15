@@ -1,4 +1,8 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
+
+// Alleen de pure rekenstukken testen; opslag en database blijven erbuiten.
+vi.mock("@/lib/creaties/wachtrij", () => ({ uploadNaarOpslag: vi.fn() }));
+vi.mock("@/lib/supabase/service", () => ({ createServiceClient: vi.fn() }));
 import { wegVanRand, vrijePlek, plek } from "./logo";
 
 describe("plak_logo", () => {
