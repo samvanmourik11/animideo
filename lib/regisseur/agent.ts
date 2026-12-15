@@ -213,7 +213,11 @@ export async function draai(id: string): Promise<void> {
         try {
           const uitkomst = await gratis(p.user_id, b, p.id);
           // Een stille herkansing (keur_af) is een nieuwe clip: die hoort in de galerij.
-          const nieuw = b.name === "keur_af" ? uitkomst.match(/nieuw clip-id ([0-9a-f-]{36})/)?.[1] : undefined;
+          // plak_logo maakt meteen een nieuw beeld: dat hoort er ook in, anders ziet de klant het niet.
+          const nieuw =
+            b.name === "keur_af" ? uitkomst.match(/nieuw clip-id ([0-9a-f-]{36})/)?.[1]
+            : b.name === "plak_logo" ? uitkomst.match(/"id":"([0-9a-f-]{36})"/)?.[1]
+            : undefined;
           if (nieuw && !galerij.includes(nieuw)) galerij.push(nieuw);
           klaar[b.id] = resultaatTekst(b.id, uitkomst);
         } catch (e) {

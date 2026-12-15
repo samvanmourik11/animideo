@@ -251,13 +251,15 @@ export const TOOLS: Tool[] = [
   },
   {
     name: "plak_logo",
-    description: "Zet het ECHTE logo (bestand van de gebruiker of logo_url uit lees_huisstijl) pixel-perfect op een bestaand beeld (gratis). Gebruik dit ALTIJD als een logo exact in beeld moet: een AI-beeldmodel tekent een logo na en maakt er altijd iets anders van, dus geef een logo nooit als voorbeeld aan maak_beeld om het na te laten maken en genereer nooit opnieuw om het logo 'goed' te krijgen. Werkwijze: maak_beeld met een rustige, lege plek waar het logo komt (zonder logo of tekst in de prompt), wacht_op, dan plak_logo. Geeft een nieuw beeld-id terug dat meteen klaar is; laat het zien met wacht_op.",
+    description: "Zet het ECHTE logo (bestand van de gebruiker of logo_url uit lees_huisstijl) pixel-perfect op een bestaand beeld (gratis). Gebruik dit ALTIJD als een logo exact in beeld moet: een AI-beeldmodel tekent een logo na en maakt er altijd iets anders van, dus geef een logo nooit als voorbeeld aan maak_beeld om het na te laten maken en genereer nooit opnieuw om het logo 'goed' te krijgen. Werkwijze: maak_beeld met een rustige, lege plek waar het logo komt (zonder logo of tekst in de prompt), wacht_op, dan plak_logo. Geeft een nieuw beeld terug dat meteen klaar is en vanzelf in de galerij verschijnt. Kijk met wacht_op op het nieuwe id of het goed staat en verschuif het zo nodig (opnieuw plak_logo op het oorspronkelijke beeld, gratis). Noem nooit ids in je tekst aan de gebruiker.",
     input_schema: {
       type: "object",
       properties: {
         beeld_id: { type: "string", description: "Creatie-id of adres van het beeld." },
         logo: { type: "string", description: "Creatie-id van het geüploade logo, of logo_url uit lees_huisstijl." },
         positie: { type: "string", enum: [...POSITIES], description: "Standaard rechtsonder." },
+        x: { type: "number", description: "Vrije plek (gaat vóór positie): midden van het logo op x% van de breedte (0-100). Kijk naar het beeld en kies de lege plek, bijvoorbeeld het uithangbord." },
+        y: { type: "number", description: "Vrije plek: midden van het logo op y% van de hoogte (0-100)." },
         grootte: { type: "number", description: "Breedte van het logo in % van het beeld, 5-80 (standaard 20; groot midden bij een eindkaart: 40-60)." },
         achtergrond_weg: { type: "boolean", description: "Witte achtergrond van het logo doorzichtig maken (bij een jpg-logo met wit vlak)." },
       },
@@ -647,7 +649,7 @@ export async function gratis(userId: string, blok: Anthropic.Beta.BetaToolUseBlo
   const i = (blok.input ?? {}) as Record<string, unknown>;
   if (blok.name === "plak_logo") {
     const r = await plakLogo(userId, await naarUrl(userId, i.beeld_id), await naarUrl(userId, i.logo), i);
-    return JSON.stringify({ ...r, let_op: "Klaar, 0 credits. Laat het zien met wacht_op op dit id." });
+    return JSON.stringify({ ...r, let_op: "Klaar, 0 credits; het staat al in de galerij van dit project. Noem geen ids in je tekst." });
   }
   if (blok.name === "keur_af") return keurAf(userId, String(i.clip_id ?? ""), String(i.reden ?? ""), String(i.nieuwe_beweging ?? ""));
   if (blok.name === "lees_webpagina") {

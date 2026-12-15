@@ -21,6 +21,42 @@ export function plek(pos: Positie, bw: number, bh: number, lw: number, lh: numbe
   return { left: Math.max(0, x), top: Math.max(0, y) };
 }
 
+/** Vrije plek: het midden van het logo op x% / y% van het beeld, binnen de randen gehouden. */
+export function vrijePlek(x: unknown, y: unknown, bw: number, bh: number, lw: number, lh: number) {
+  const px = Number(x), py = Number(y);
+  if (!Number.isFinite(px) || !Number.isFinite(py) || x == null || y == null) return undefined;
+  const midX = (Math.min(100, Math.max(0, px)) / 100) * bw;
+  const midY = (Math.min(100, Math.max(0, py)) / 100) * bh;
+  return {
+    left: Math.round(Math.min(bw - lw, Math.max(0, midX - lw / 2))),
+    top: Math.round(Math.min(bh - lh, Math.max(0, midY - lh / 2))),
+  };
+}
+
+/**
+ * Maakt alleen het witte vlak dat aan de rand vastzit doorzichtig (vullen vanaf de rand).
+ * Eerst maakten we élke witte pixel doorzichtig; dan verdween ook wit ín het logo, zoals de
+ * witte M in een rond beeldmerk (gezien bij de eerste proef, 15-12-2026).
+ */
+export function wegVanRand(data: Buffer | Uint8Array, w: number, h: number) {
+  const wit = (i: number) => data[i * 4] > 235 && data[i * 4 + 1] > 235 && data[i * 4 + 2] > 235;
+  const gezien = new Uint8Array(w * h);
+  const stapel: number[] = [];
+  for (let x = 0; x < w; x++) stapel.push(x, (h - 1) * w + x);
+  for (let y = 0; y < h; y++) stapel.push(y * w, y * w + w - 1);
+  while (stapel.length) {
+    const i = stapel.pop()!;
+    if (gezien[i] || !wit(i)) continue;
+    gezien[i] = 1;
+    data[i * 4 + 3] = 0;
+    const x = i % w;
+    if (x > 0) stapel.push(i - 1);
+    if (x < w - 1) stapel.push(i + 1);
+    if (i >= w) stapel.push(i - w);
+    if (i < w * (h - 1)) stapel.push(i + w);
+  }
+}
+
 async function haal(url: string): Promise<Buffer> {
   const r = await fetch(url);
   if (!r.ok) throw new Error(`Bestand niet op te halen (${r.status}).`);
@@ -32,7 +68,7 @@ export async function plakLogo(
   userId: string,
   beeldUrl: string,
   logoUrl: string,
-  opties: { positie?: string; grootte?: number; achtergrond_weg?: boolean },
+  opties: { positie?: string; grootte?: number; achtergrond_weg?: boolean; x?: number; y?: number },
 ): Promise<{ id: string; url: string }> {
   const pos = (POSITIES as readonly string[]).includes(String(opties.positie)) ? (opties.positie as Positie) : "rechtsonder";
   const grootte = Math.min(80, Math.max(5, Number(opties.grootte) || 20)) / 100;
@@ -44,7 +80,7 @@ export async function plakLogo(
   // Een logo als jpg heeft meestal een witte vlakte eromheen: die maken we doorzichtig.
   if (opties.achtergrond_weg) {
     const { data, info } = await logo.raw().toBuffer({ resolveWithObject: true });
-    for (let p = 0; p < data.length; p += 4) if (data[p] > 240 && data[p + 1] > 240 && data[p + 2] > 240) data[p + 3] = 0;
+    wegVanRand(data, info.width, info.height);
     logo = sharp(data, { raw: { width: info.width, height: info.height, channels: 4 } }).trim();
   }
   const lw = Math.round(bw * grootte);
@@ -52,7 +88,7 @@ export async function plakLogo(
   const lm = await sharp(logoBuf).metadata();
 
   const uit = await beeld
-    .composite([{ input: logoBuf, ...plek(pos, bw, bh, lm.width ?? lw, lm.height ?? lw) }])
+    .composite([{ input: logoBuf, ...vrijePlek(opties.x, opties.y, bw, bh, lm.width ?? lw, lm.height ?? lw) ?? plek(pos, bw, bh, lm.width ?? lw, lm.height ?? lw) }])
     .png()
     .toBuffer();
   const url = await uploadNaarOpslag(userId, uit, "png", "image/png");
