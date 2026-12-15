@@ -8,6 +8,16 @@ import { isTeruggeboekt, verwerkAchterstandBetaling, verwerkTerugboeking } from 
 const MOLLIE_BASE = "https://api.mollie.com/v2";
 
 
+
+// De eerste betaling ís de eerste maand. Een abonnement zonder startDate begint
+// bij Mollie vandaag en incasseert meteen nóg een maand (VIG, 15-12-2026: 2x €99).
+// Daarom start de doorlopende incasso altijd pas een maand na de eerste betaling.
+function overEenMaand(): string {
+  const d = new Date();
+  d.setMonth(d.getMonth() + 1);
+  return d.toISOString().slice(0, 10);
+}
+
 const PLAN_AMOUNT: Record<string, string> = {
   starter: "49.00",
   pro: "99.00",
@@ -149,6 +159,8 @@ export async function POST(req: NextRequest) {
         // First month was €1; recurring billing of full price starts 30 days later
         const start = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
         subBody.startDate = start.toISOString().slice(0, 10);
+      } else {
+        subBody.startDate = overEenMaand();
       }
 
       let subscriptionId: string | null = null;
@@ -235,7 +247,25 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    const credits = PLAN_CREDITS[planId] ?? 100;
+    // Mollie meldt dezelfde betaling soms vaker: dan niet nog een abonnement maken.
+    const startReden = `Abonnement gestart: ${planId} (${paymentId})`;
+    const { count: alGestart } = await supabase
+      .from("credit_transactions")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", userId)
+      .eq("reason", startReden);
+    if (alGestart) return NextResponse.json({ received: true });
+
+    // Upgrade van een betaald abonnement: wat er nog staat is al betaald en blijft
+    // staan, de nieuwe maandbundel komt erbij (zoals bij elke andere app).
+    const bundel = PLAN_CREDITS[planId] ?? 100;
+    const { data: huidig } = await supabase
+      .from("profiles")
+      .select("credits, plan")
+      .eq("id", userId)
+      .maybeSingle();
+    const wasBetaald = !!huidig?.plan && huidig.plan !== "free";
+    const credits = (wasBetaald ? huidig?.credits ?? 0 : 0) + bundel;
 
     // Create recurring subscription
     const subBody: Record<string, unknown> = {
@@ -247,6 +277,7 @@ export async function POST(req: NextRequest) {
       metadata: { userId, planId },
     };
     if (resolvedMandateId) subBody.mandateId = resolvedMandateId;
+    subBody.startDate = overEenMaand();
 
     const subRes = await fetch(`${MOLLIE_BASE}/customers/${customerId}/subscriptions`, {
       method: "POST",
@@ -276,8 +307,8 @@ export async function POST(req: NextRequest) {
 
     await supabase.from("credit_transactions").insert({
       user_id: userId,
-      amount: credits,
-      reason: `Abonnement gestart: ${planId}`,
+      amount: bundel,
+      reason: startReden,
     });
 
     return NextResponse.json({ received: true });
