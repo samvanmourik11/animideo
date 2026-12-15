@@ -18,6 +18,7 @@ import { BIBLIOTHEEK, vindStem } from "@/lib/stem/bibliotheek";
 import { FILM_BETAALD, FILM_GRATIS, FILM_TOOLS, filmBereidVoor, filmGratis, filmOpties } from "@/lib/film/tools";
 import { EIGEN, GEBRUIK_LABEL, type BibliotheekStem } from "@/lib/stem/types";
 import { startCreatie } from "@/lib/creaties/wachtrij";
+import { plakLogo, POSITIES } from "./logo";
 import { leesProductpagina } from "@/lib/reclame/pagina";
 import { montageCredits, leesMontage, MAX_STUKKEN, MAX_VIDEOCLIPS, MAX_VOICEOVER } from "./montage";
 import { schrijfUgcScript } from "@/lib/ugc/script";
@@ -40,7 +41,7 @@ type Tool = Anthropic.Beta.BetaTool;
 
 export const BETAALDE_TOOLS = new Set([...FILM_BETAALD, "maak_beeld", "maak_voiceover", "maak_video", "gebruik_app", "monteer", "maak_ugc_video", "maak_reclame", "maak_trailer", "maak_motion_graphics"]);
 /** Gratis, meteen uitgevoerd. */
-export const GRATIS_TOOLS = new Set([...FILM_GRATIS, "lees_webpagina", "mijn_werk", "ugc_creators", "zoek_stemmen", "onthoud", "keur_af", "vaste_taak", "lees_huisstijl", "social_kanalen", "maak_contentkalender"]);
+export const GRATIS_TOOLS = new Set([...FILM_GRATIS, "lees_webpagina", "mijn_werk", "ugc_creators", "zoek_stemmen", "onthoud", "keur_af", "vaste_taak", "lees_huisstijl", "social_kanalen", "maak_contentkalender", "plak_logo"]);
 
 // De lijst apps staat in de omschrijving van het gereedschap. Die verandert alleen als we
 // apps toevoegen, dus de cache van het verzoek blijft gewoon geldig.
@@ -246,6 +247,21 @@ export const TOOLS: Tool[] = [
         taal: { type: "string", enum: ["en", "nl"], description: "Taal van de verteller; standaard Engels (klassieke trailerstem)." },
       },
       required: ["verhaal"],
+    },
+  },
+  {
+    name: "plak_logo",
+    description: "Zet het ECHTE logo (bestand van de gebruiker of logo_url uit lees_huisstijl) pixel-perfect op een bestaand beeld (gratis). Gebruik dit ALTIJD als een logo exact in beeld moet: een AI-beeldmodel tekent een logo na en maakt er altijd iets anders van, dus geef een logo nooit als voorbeeld aan maak_beeld om het na te laten maken en genereer nooit opnieuw om het logo 'goed' te krijgen. Werkwijze: maak_beeld met een rustige, lege plek waar het logo komt (zonder logo of tekst in de prompt), wacht_op, dan plak_logo. Geeft een nieuw beeld-id terug dat meteen klaar is; laat het zien met wacht_op.",
+    input_schema: {
+      type: "object",
+      properties: {
+        beeld_id: { type: "string", description: "Creatie-id of adres van het beeld." },
+        logo: { type: "string", description: "Creatie-id van het geüploade logo, of logo_url uit lees_huisstijl." },
+        positie: { type: "string", enum: [...POSITIES], description: "Standaard rechtsonder." },
+        grootte: { type: "number", description: "Breedte van het logo in % van het beeld, 5-80 (standaard 20; groot midden bij een eindkaart: 40-60)." },
+        achtergrond_weg: { type: "boolean", description: "Witte achtergrond van het logo doorzichtig maken (bij een jpg-logo met wit vlak)." },
+      },
+      required: ["beeld_id", "logo"],
     },
   },
   {
@@ -629,6 +645,10 @@ export async function voerUit(userId: string, s: Stap): Promise<string> {
 export async function gratis(userId: string, blok: Anthropic.Beta.BetaToolUseBlock, projectId?: string): Promise<string> {
   if (FILM_GRATIS.has(blok.name)) return filmGratis(userId, projectId, blok);
   const i = (blok.input ?? {}) as Record<string, unknown>;
+  if (blok.name === "plak_logo") {
+    const r = await plakLogo(userId, await naarUrl(userId, i.beeld_id), await naarUrl(userId, i.logo), i);
+    return JSON.stringify({ ...r, let_op: "Klaar, 0 credits. Laat het zien met wacht_op op dit id." });
+  }
   if (blok.name === "keur_af") return keurAf(userId, String(i.clip_id ?? ""), String(i.reden ?? ""), String(i.nieuwe_beweging ?? ""));
   if (blok.name === "lees_webpagina") {
     const p = await leesProductpagina(String(i.url ?? ""));
@@ -702,7 +722,7 @@ export async function gratis(userId: string, blok: Anthropic.Beta.BetaToolUseBlo
       data.map((b) => ({
         ...b,
         reference_images: (Array.isArray(b.reference_images) ? b.reference_images : []).slice(0, 4),
-        gebruik: "Kleuren als hex in je Engelse beeldprompts noemen; logo_url en reference_images zijn bruikbaar als voorbeelden in maak_beeld (logo alleen waar een logo hoort, zoals de eindkaart of een verpakking).",
+        gebruik: "Kleuren als hex in je Engelse beeldprompts noemen; reference_images zijn bruikbaar als voorbeelden in maak_beeld. Het logo NOOIT door maak_beeld laten natekenen: zet logo_url er met plak_logo exact op.",
       })),
     );
   }

@@ -1,0 +1,72 @@
+/**
+ * plak_logo: zet het échte logo van de klant pixel-perfect op een beeld.
+ *
+ * Een AI-beeldmodel tekent een logo altijd na en maakt er dus iets anders van (letters,
+ * vormen, kleuren). Klanten bleven daarom opnieuw genereren en verbrandden tientallen
+ * credits (support-ticket Marc, 15-12-2026: "bijna 100 credits"). Nu maakt de AI alleen
+ * de scène met een lege plek, en plakken wij het originele bestand er zelf op. Gratis.
+ */
+import sharp from "sharp";
+import { createServiceClient } from "@/lib/supabase/service";
+import { uploadNaarOpslag } from "@/lib/creaties/wachtrij";
+
+export const POSITIES = ["midden", "linksboven", "rechtsboven", "linksonder", "rechtsonder", "boven", "onder"] as const;
+export type Positie = (typeof POSITIES)[number];
+
+/** Linkerbovenhoek van het logo, met 5% marge vanaf de rand. */
+export function plek(pos: Positie, bw: number, bh: number, lw: number, lh: number) {
+  const m = Math.round(Math.min(bw, bh) * 0.05);
+  const x = pos.includes("links") ? m : pos.includes("rechts") ? bw - lw - m : Math.round((bw - lw) / 2);
+  const y = pos.includes("boven") ? m : pos.includes("onder") ? bh - lh - m : Math.round((bh - lh) / 2);
+  return { left: Math.max(0, x), top: Math.max(0, y) };
+}
+
+async function haal(url: string): Promise<Buffer> {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(`Bestand niet op te halen (${r.status}).`);
+  return Buffer.from(await r.arrayBuffer());
+}
+
+/** Plakt het logo op het beeld; maakt een nieuwe creatie (gratis) en geeft id + adres terug. */
+export async function plakLogo(
+  userId: string,
+  beeldUrl: string,
+  logoUrl: string,
+  opties: { positie?: string; grootte?: number; achtergrond_weg?: boolean },
+): Promise<{ id: string; url: string }> {
+  const pos = (POSITIES as readonly string[]).includes(String(opties.positie)) ? (opties.positie as Positie) : "rechtsonder";
+  const grootte = Math.min(80, Math.max(5, Number(opties.grootte) || 20)) / 100;
+
+  const beeld = sharp(await haal(beeldUrl)).rotate();
+  const { width: bw = 1024, height: bh = 1024 } = await beeld.metadata();
+
+  let logo = sharp(await haal(logoUrl)).rotate().ensureAlpha();
+  // Een logo als jpg heeft meestal een witte vlakte eromheen: die maken we doorzichtig.
+  if (opties.achtergrond_weg) {
+    const { data, info } = await logo.raw().toBuffer({ resolveWithObject: true });
+    for (let p = 0; p < data.length; p += 4) if (data[p] > 240 && data[p + 1] > 240 && data[p + 2] > 240) data[p + 3] = 0;
+    logo = sharp(data, { raw: { width: info.width, height: info.height, channels: 4 } }).trim();
+  }
+  const lw = Math.round(bw * grootte);
+  const logoBuf = await logo.resize({ width: lw, height: Math.round(bh * 0.6), fit: "inside", withoutEnlargement: false }).png().toBuffer();
+  const lm = await sharp(logoBuf).metadata();
+
+  const uit = await beeld
+    .composite([{ input: logoBuf, ...plek(pos, bw, bh, lm.width ?? lw, lm.height ?? lw) }])
+    .png()
+    .toBuffer();
+  const url = await uploadNaarOpslag(userId, uit, "png", "image/png");
+
+  const verhouding = bw / bh;
+  const formaat = Math.abs(verhouding - 1) < 0.1 ? "1:1" : verhouding < 1 ? "9:16" : "16:9";
+  const { data, error } = await createServiceClient()
+    .from("creaties")
+    .insert({
+      user_id: userId, soort: "beeld", status: "klaar", maker: "upload", prompt: "Beeld met origineel logo",
+      invoer: { formaat, bron: beeldUrl, logo: logoUrl, positie: pos }, url, credits: 0, klaar_op: new Date().toISOString(),
+    })
+    .select("id")
+    .single();
+  if (error || !data) throw new Error(error?.message ?? "Opslaan mislukt.");
+  return { id: data.id, url };
+}
