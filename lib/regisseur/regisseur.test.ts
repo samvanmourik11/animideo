@@ -216,7 +216,7 @@ describe("de Regisseur", () => {
   test("het verzoek aan Claude: juiste model, caching van de systeemtekst en de fallback", async () => {
     antwoorden.push(zegt({ type: "text", text: "Hoi" }));
     await draai("p1");
-    expect(verzoeken[0]).toMatchObject({ model: "claude-opus-5-5", fallbacks: "default", betas: ["server-side-fallback-2026-07-01"] });
+    expect(verzoeken[0]).toMatchObject({ model: "claude-sonnet-5-5", fallbacks: "default", betas: ["server-side-fallback-2026-07-01"] });
     // Vaste tekst + regieboek samen in de cache (het breekpunt na het regieboek), daarna het geheugen.
     const blokken = verzoeken[0].system as { text: string; cache_control?: unknown }[];
     expect(blokken[1].text).toContain("Regieboek");

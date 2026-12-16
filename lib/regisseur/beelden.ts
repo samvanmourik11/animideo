@@ -48,10 +48,26 @@ export function beperkBeelden<T extends Bericht>(berichten: T[], max = MAX_BEELD
     }
     return uit;
   };
+  // Kosten (Sam, 16-12-2026: één klant kostte $26 in twee uur): schuift de grens bij elk nieuw
+  // beeld op, dan verandert een ouder deel van het gesprek en moet de hele geschiedenis opnieuw
+  // (duur) in de cache. Daarom vallen oudere beelden in vaste stappen van STAP berichten weg: het
+  // begin van het gesprek blijft dan lange tijd letterlijk gelijk en wordt goedkoop hergebruikt.
+  const grens = Math.max(0, Math.floor(berichten.length / STAP) * STAP - STAP);
+  const alsTekst = (blokken: Blok[]): Blok[] =>
+    blokken.map((b) =>
+      b?.type === "image"
+        ? ({ type: "text", text: b.source?.type === "url" && b.source.url ? `(Eerder getoond beeld: ${b.source.url})` : "(Eerder getoond beeld.)" } as Blok)
+        : b?.type === "tool_result" && Array.isArray(b.content)
+          ? { ...b, content: alsTekst(b.content as Blok[]) }
+          : b,
+    );
   const uit = [...berichten];
   for (let i = uit.length - 1; i >= 0; i--) {
     const m = uit[i];
-    if (Array.isArray(m.content)) uit[i] = { ...m, content: vervang(m.content as Blok[]) };
+    if (!Array.isArray(m.content)) continue;
+    uit[i] = { ...m, content: i < grens ? alsTekst(m.content as Blok[]) : vervang(m.content as Blok[]) };
   }
   return uit;
 }
+
+const STAP = 10;

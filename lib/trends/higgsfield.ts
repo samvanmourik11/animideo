@@ -22,7 +22,7 @@ import { verwerkClip } from "./clip";
 import { startProef } from "./proef";
 import { METHODE_INFO, leesOpdracht, leesVelden } from "./types";
 
-const MODEL = "claude-opus-5-5";
+const MODEL = "claude-sonnet-5-5";
 
 export interface HiggsfieldTrend {
   id: string;

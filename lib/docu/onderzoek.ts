@@ -26,7 +26,7 @@ import type { DocuControle, DocuFeit, DocuLengte, DocuOnderzoek } from "./types"
 // onderzoek met Opus $5,48, vooral door de zoekresultaten die elke ronde opnieuw worden
 // meegestuurd. Het script blijft bij Opus: de vertelling bepaalt of een docu werkt.
 const ZOEK_MODEL = "claude-sonnet-5-5";
-const SCRIPT_MODEL = "claude-opus-5-5";
+const SCRIPT_MODEL = "claude-sonnet-5-5";
 const CONTROLE_MODEL = "claude-sonnet-5-5";
 /** Zoveel tokens mag één gelezen webpagina hooguit kosten. */
 const MAX_PAGINA_TOKENS = 12000;

@@ -16,7 +16,7 @@ import { MAX_PROEVEN_PER_DAG, beelden, proevenVandaag, startProef } from "./proe
 import { verwerkClip } from "./clip";
 import type { OpgehaaldeVideo } from "./bekijk";
 
-const MODEL = "claude-opus-5-5";
+const MODEL = "claude-sonnet-5-5";
 /** Kandidaten uit de brede zoekronde; daarvan wordt er hooguit één uitgezocht en getest. */
 const MAX_KANDIDATEN = 3;
 
@@ -138,7 +138,7 @@ async function schrijfUit(client: Anthropic, verslag: string, max = MAX_KANDIDAT
     .stream({
       model: MODEL,
       max_tokens: 16000,
-      output_config: { effort: "high", format: { type: "json_schema", schema: SCHEMA } },
+      output_config: { effort: "medium", format: { type: "json_schema", schema: SCHEMA } },
       system: `Je maakt van een verslag over virale trends kant-en-klare recepten voor de Trends-studio van Animideo. Kies per trend de bouwsteen die het origineel het best benadert (elke trend is anders gemaakt) en schrijf de opdrachten zoals een vakman: concreet over decor, kleding, licht, camera en beweging.
 
 Bouwstenen:

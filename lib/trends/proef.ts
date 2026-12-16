@@ -19,7 +19,7 @@ import type { Creatie } from "@/lib/creaties/types";
 import { haalTrend, startTrend, verversTrend } from "./regie";
 import { METHODE_INFO, leesOpdracht, voorbeeldTekst, type Trend, type TrendOpdracht } from "./types";
 
-const MODEL = "claude-opus-5-5";
+const MODEL = "claude-sonnet-5-5";
 const AFZENDER = "Animideo <noreply@jouwanimatievideo.nl>";
 export const MAX_POGINGEN = 2;
 /** Zo veel proeven tegelijk; meer kost geld zonder dat Sam erom vroeg. */

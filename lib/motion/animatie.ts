@@ -29,7 +29,7 @@ const GETAL_VOORBEELD: Record<MotionTaal, string> = {
 };
 import { stijlVan } from "./stijlen";
 
-const MODEL = "claude-opus-5-5";
+const MODEL = "claude-sonnet-5-5"; // 16-12-2026: Opus → Sonnet om API-kosten drastisch te verlagen (Sam).
 // Het nakijken en bijwerken is kleiner werk dan het ontwerp: kijken naar proefbeelden en een
 // paar plekken in bestaande code aanpassen. Dat kan een goedkoper model (Sam, 11-11-2026:
 // "waarom is dit zo duur?"). Sinds 12-11-2026 het kleinste model: op een proef van 2,5 minuut

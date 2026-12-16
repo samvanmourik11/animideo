@@ -21,11 +21,11 @@ import { binnenBudget, taakRun } from "./taken";
 import { regieboekTekst } from "./regieboek";
 import { BETAALDE_TOOLS, GRATIS_TOOLS, TOOLS, bereidVoor, bouwOpties, gratis, leesBegroting, leesGeheugen, voerUit, type Optie, type Stap } from "./tools";
 
-const MODEL = "claude-opus-5-5";
+const MODEL = "claude-sonnet-5-5";
 const MAX_RONDES = 12;
 
 // Opus 5.5, per miljoen tokens (stand 06-10-2026): in $4, uit $20, cache lezen $0,20, schrijven $5.
-const PRIJS = { in: 4, uit: 20, cacheLezen: 0.2, cacheSchrijven: 5 };
+const PRIJS = { in: 2, uit: 10, cacheLezen: 0.1, cacheSchrijven: 2.5 }; // Sonnet
 
 type Bericht = Anthropic.Beta.BetaMessageParam;
 type Resultaat = Anthropic.Beta.BetaToolResultBlockParam;

@@ -11,7 +11,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import type { BronLink } from "./types";
 
-const MODEL = "claude-opus-5-5";
+const MODEL = "claude-sonnet-5-5";
 const VIDEO = /https?:\/\/(?:www\.|m\.)?tiktok\.com\/@[\w.-]+\/video\/\d{15,22}/g;
 
 export interface TikTokInfo {

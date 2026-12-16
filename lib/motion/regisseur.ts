@@ -15,7 +15,7 @@ import { claude, controleerPlan, lengteVoorWoorden, schrijfPlan, telWoorden } fr
 import { stijlVan } from "./stijlen";
 import { MOTION_LENGTES, MOTION_SOORTEN, duurTekst, maxWoorden, type MotionBeeld, type MotionLengte, type MotionPlan, type MotionSoort, type MotionTaal, taalNaam } from "./types";
 
-const MODEL = "claude-opus-5-5";
+const MODEL = "claude-sonnet-5-5";
 
 export interface RegieBericht {
   van: "klant" | "regisseur";

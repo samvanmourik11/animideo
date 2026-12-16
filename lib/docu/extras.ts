@@ -13,7 +13,7 @@ import { kosten } from "@/lib/motion/animatie";
 import { maxWoorden, taalNaam, type MotionPlan, type MotionTaal } from "@/lib/motion/types";
 import { fotoCredit, type DocuFeit, type DocuFoto } from "./types";
 
-const MODEL = "claude-opus-5-5";
+const MODEL = "claude-sonnet-5-5";
 
 const tekstUit = (m: Anthropic.Beta.BetaMessage) => m.content.filter((b): b is Anthropic.Beta.BetaTextBlock => b.type === "text").map((b) => b.text).join("");
 

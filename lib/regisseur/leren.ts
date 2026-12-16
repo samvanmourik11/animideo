@@ -8,7 +8,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { createServiceClient } from "@/lib/supabase/service";
 import { BASIS } from "./regieboek";
 
-const MODEL = "claude-opus-5-5";
+const MODEL = "claude-sonnet-5-5";
 const VENSTER_MS = 7 * 24 * 60 * 60 * 1000;
 const MAX_BEELDEN = 24;
 const MAX_FEEDBACK = 60;
@@ -91,7 +91,7 @@ export async function leerronde(nu = Date.now()): Promise<{ bekeken: number; fee
     .messages.stream({
       model: MODEL,
       max_tokens: 16000,
-      output_config: { effort: "high", format: { type: "json_schema", schema: SCHEMA } },
+      output_config: { effort: "medium", format: { type: "json_schema", schema: SCHEMA } },
       system: `Je verbetert het regieboek van de Regisseur van Animideo (een Nederlandse app die met AI beelden en video's maakt voor bedrijven). Je krijgt een willekeurige greep uit de beelden van deze week met de opdracht erbij, feedback van klanten en mislukte opdrachten.
 
 Zoek alleen naar fouten die STEEDS terugkomen (in meerdere beelden of meerdere keren genoemd) en die je met een regel bij het schrijven van de opdracht kunt voorkomen: bijvoorbeeld rare handen bij een bepaald soort shot, tekst die fout gaat, personages die niet gelijk blijven, licht dat niet klopt, beelden die niet doen wat de opdracht vroeg. Eenmalige missers tellen niet. Geen smaakkwesties, geen regels die al in het regieboek staan, en geen regels die eerder zijn afgewezen.

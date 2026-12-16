@@ -6,7 +6,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { beeldBlokken } from "./beelden";
 import { MOTION_LENGTES, duurTekst, maxScenes, maxWoorden, type MotionBeeld, type MotionLengte, type MotionPlan, type MotionSoort, type MotionTaal, taalNaam } from "./types";
 
-const MODEL = "claude-opus-5-5";
+const MODEL = "claude-sonnet-5-5";
 
 let client: Anthropic | null = null;
 export function claude(): Anthropic {
