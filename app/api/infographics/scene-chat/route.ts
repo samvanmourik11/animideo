@@ -208,7 +208,7 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({
           action: "edit",
           gelukt: true,
-          reply: `${plan.reply} Je originele logo staat er nu precies op${betaald ? "" : " (gratis)"}. Staat het niet goed? Zeg bijvoorbeeld "iets kleiner" of "meer naar links".`,
+          reply: `${plan.reply} Je originele logo staat er nu precies op${betaald ? "" : " (gratis)"}. Staat het niet goed? Klik op "↩ terug" en vraag het opnieuw, bijvoorbeeld "iets kleiner rechtsboven".`,
           imageUrl,
           labels: plan.labels,
           referencePhotoUrl: referencePhoto,
