@@ -16,7 +16,7 @@ import { MAX_PROEVEN_PER_DAG, beelden, proevenVandaag, startProef } from "./proe
 import { verwerkClip } from "./clip";
 import type { OpgehaaldeVideo } from "./bekijk";
 
-const MODEL = "claude-sonnet-5-5";
+const MODEL = "claude-haiku-5-5";
 /** Kandidaten uit de brede zoekronde; daarvan wordt er hooguit één uitgezocht en getest. */
 const MAX_KANDIDATEN = 3;
 

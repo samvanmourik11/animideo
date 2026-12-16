@@ -25,9 +25,9 @@ import type { DocuControle, DocuFeit, DocuLengte, DocuOnderzoek } from "./types"
 // Zoeken en nakijken door Sonnet: in de eerste proef (14-11-2026, V&D, 3 minuten) kostte het
 // onderzoek met Opus $5,48, vooral door de zoekresultaten die elke ronde opnieuw worden
 // meegestuurd. Het script blijft bij Opus: de vertelling bepaalt of een docu werkt.
-const ZOEK_MODEL = "claude-sonnet-5-5";
+const ZOEK_MODEL = "claude-haiku-5-5";
 const SCRIPT_MODEL = "claude-sonnet-5-5";
-const CONTROLE_MODEL = "claude-sonnet-5-5";
+const CONTROLE_MODEL = "claude-haiku-5-5";
 /** Zoveel tokens mag één gelezen webpagina hooguit kosten. */
 const MAX_PAGINA_TOKENS = 12000;
 /** Web search kost $10 per 1.000 zoekopdrachten. */

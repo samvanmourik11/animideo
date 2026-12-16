@@ -8,7 +8,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { createServiceClient } from "@/lib/supabase/service";
 import { BASIS } from "./regieboek";
 
-const MODEL = "claude-sonnet-5-5";
+const MODEL = "claude-haiku-5-5";
 const VENSTER_MS = 7 * 24 * 60 * 60 * 1000;
 const MAX_BEELDEN = 24;
 const MAX_FEEDBACK = 60;

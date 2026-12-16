@@ -19,7 +19,7 @@ import { magGebruiker } from "@/lib/plan-rechten-server";
 import { upgradeTekst } from "@/lib/plan-rechten";
 import { accountsVan, plaatsPost, standVan, ZernioFout } from "./zernio";
 
-const MODEL = "claude-sonnet-5-5";
+const MODEL = "claude-haiku-5-5";
 /** Een week vooruit maken: dan is er tijd om te keuren, en geen credits voor verre plannen. */
 export const VOORUIT_MS = 7 * 24 * 60 * 60 * 1000;
 /** Per ronde niet meer starten dan de wachtrij toestaat (4 tegelijk per gebruiker). */

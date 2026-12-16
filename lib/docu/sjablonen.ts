@@ -19,7 +19,7 @@ import { proef, ernstig } from "@/lib/motion/render";
 import type { PaginaInvoer } from "@/lib/motion/pagina";
 import { taalNaam, type MotionPlan, type MotionTaal } from "@/lib/motion/types";
 
-const MODEL = "claude-sonnet-5-5";
+const MODEL = "claude-haiku-5-5";
 
 export const SJABLONEN = ["foto", "datum", "teller", "tijdlijn", "dossier", "vergelijk", "citaat", "grafiek", "plek", "titel", "lijst"] as const;
 type Sjabloon = (typeof SJABLONEN)[number];
