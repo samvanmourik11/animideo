@@ -57,7 +57,46 @@ export function wegVanRand(data: Buffer | Uint8Array, w: number, h: number) {
   }
 }
 
-async function haal(url: string): Promise<Buffer> {
+/**
+ * Het plakken zelf, zonder opslag: beeld + logo erin, PNG eruit. Ook gebruikt door de
+ * beeld-chat van een scene (support-ticket Marc 16-12-2026: in een bestaand project
+ * tekende het chatvak het logo nog na).
+ */
+export async function logoOpBeeld(
+  beeldBuf: Buffer,
+  logoBuf: Buffer,
+  opties: { positie?: string; grootte?: number; achtergrond_weg?: boolean; x?: number; y?: number },
+): Promise<Buffer> {
+  const pos = (POSITIES as readonly string[]).includes(String(opties.positie)) ? (opties.positie as Positie) : "rechtsonder";
+  const grootte = Math.min(80, Math.max(5, Number(opties.grootte) || 20)) / 100;
+  const beeld = sharp(beeldBuf).rotate();
+  const { width: bw = 1024, height: bh = 1024 } = await beeld.metadata();
+  let logo = sharp(logoBuf).rotate().ensureAlpha();
+  // Een logo als jpg heeft meestal een witte vlakte eromheen: die maken we doorzichtig.
+  if (opties.achtergrond_weg) {
+    const { data, info } = await logo.raw().toBuffer({ resolveWithObject: true });
+    wegVanRand(data, info.width, info.height);
+    logo = sharp(data, { raw: { width: info.width, height: info.height, channels: 4 } }).trim();
+  }
+  const lw = Math.round(bw * grootte);
+  const klaar = await logo.resize({ width: lw, height: Math.round(bh * 0.6), fit: "inside", withoutEnlargement: false }).png().toBuffer();
+  const lm = await sharp(klaar).metadata();
+  return beeld
+    .composite([{ input: klaar, ...(vrijePlek(opties.x, opties.y, bw, bh, lm.width ?? lw, lm.height ?? lw) ?? plek(pos, bw, bh, lm.width ?? lw, lm.height ?? lw)) }])
+    .png()
+    .toBuffer();
+}
+
+/** Heeft het logo al een doorzichtige achtergrond? Zo nee, dan halen we het witte vlak weg. */
+export async function heeftDoorzichtigheid(logoBuf: Buffer): Promise<boolean> {
+  const m = await sharp(logoBuf).metadata();
+  if (!m.hasAlpha) return false;
+  const { data } = await sharp(logoBuf).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  for (let i = 3; i < data.length; i += 4) if (data[i] < 250) return true;
+  return false;
+}
+
+export async function haal(url: string): Promise<Buffer> {
   const r = await fetch(url);
   if (!r.ok) throw new Error(`Bestand niet op te halen (${r.status}).`);
   return Buffer.from(await r.arrayBuffer());
@@ -71,26 +110,9 @@ export async function plakLogo(
   opties: { positie?: string; grootte?: number; achtergrond_weg?: boolean; x?: number; y?: number },
 ): Promise<{ id: string; url: string }> {
   const pos = (POSITIES as readonly string[]).includes(String(opties.positie)) ? (opties.positie as Positie) : "rechtsonder";
-  const grootte = Math.min(80, Math.max(5, Number(opties.grootte) || 20)) / 100;
-
-  const beeld = sharp(await haal(beeldUrl)).rotate();
-  const { width: bw = 1024, height: bh = 1024 } = await beeld.metadata();
-
-  let logo = sharp(await haal(logoUrl)).rotate().ensureAlpha();
-  // Een logo als jpg heeft meestal een witte vlakte eromheen: die maken we doorzichtig.
-  if (opties.achtergrond_weg) {
-    const { data, info } = await logo.raw().toBuffer({ resolveWithObject: true });
-    wegVanRand(data, info.width, info.height);
-    logo = sharp(data, { raw: { width: info.width, height: info.height, channels: 4 } }).trim();
-  }
-  const lw = Math.round(bw * grootte);
-  const logoBuf = await logo.resize({ width: lw, height: Math.round(bh * 0.6), fit: "inside", withoutEnlargement: false }).png().toBuffer();
-  const lm = await sharp(logoBuf).metadata();
-
-  const uit = await beeld
-    .composite([{ input: logoBuf, ...vrijePlek(opties.x, opties.y, bw, bh, lm.width ?? lw, lm.height ?? lw) ?? plek(pos, bw, bh, lm.width ?? lw, lm.height ?? lw) }])
-    .png()
-    .toBuffer();
+  const beeldBuf = await haal(beeldUrl);
+  const { width: bw = 1024, height: bh = 1024 } = await sharp(beeldBuf).rotate().metadata();
+  const uit = await logoOpBeeld(beeldBuf, await haal(logoUrl), opties);
   const url = await uploadNaarOpslag(userId, uit, "png", "image/png");
 
   const verhouding = bw / bh;

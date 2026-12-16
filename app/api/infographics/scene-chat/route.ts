@@ -10,6 +10,8 @@ import { castRefsVanSpec, castRefsVoorScene, MAX_CAST_REFS, type StoryCastMember
 import { voorwerpRegie } from "@/lib/infographics/dialogue-staging";
 import { omgevingRegie } from "@/lib/infographics/omgeving";
 import { planSceneChat, planLayoutChat } from "@/lib/infographics/scene-chat";
+import { logoOpBeeld, heeftDoorzichtigheid, haal } from "@/lib/regisseur/logo";
+import { uploadNaarOpslag } from "@/lib/creaties/wachtrij";
 import { ICOON_SLEUTELS, icoonKeuzelijst, type OverheidLayout } from "@/lib/infographics/overheid-scene";
 import { borgBeeldtekst } from "@/lib/infographics/tekst-controle";
 import { keurStoryBeeld, herkansingRegels } from "@/lib/infographics/story-keuring";
@@ -139,6 +141,7 @@ export async function POST(req: NextRequest) {
       brief: body.illustration ?? "",
       hasImage: !!source,
       hasPhoto: !!photo,
+      hasEarlierPhoto: !!referencePhoto,
       mode: body.mode,
       labels: body.labels ?? [],
       cast: (body.cast ?? []).map((c) => ({ name: c.name, role: c.role, appearance: c.appearance })),
@@ -169,6 +172,53 @@ export async function POST(req: NextRequest) {
     if (plan.action === "none") {
       return NextResponse.json({ action: "none", reply: plan.reply });
     }
+
+    // HET ECHTE LOGO EROP. Een beeldmodel tekent een logo altijd na (support-ticket
+    // Marc, 15/16-12-2026: tientallen credits kwijt, nooit zijn eigen logo). Nu plakken
+    // we het originele bestand er zelf op. Gratis; alleen als er eerst een verzonnen
+    // logo weg moet, kost die ene bewerking een credit.
+    if (plan.action === "logo" && source && referencePhoto) {
+      let basis = source;
+      let betaald = false;
+      if (plan.instruction) {
+        const c = await deductCredits(user.id, CREDIT_COSTS.STORY_SCENE_IMAGE, "Story scene-beeld (logo-plek vrijmaken)");
+        if (!c.success) {
+          return NextResponse.json(
+            { error: "insufficient_credits", credits: c.credits, required: CREDIT_COSTS.STORY_SCENE_IMAGE },
+            { status: 402 }
+          );
+        }
+        betaald = true;
+        try {
+          basis = (await editIllustration(source, plan.instruction, format, [], body.styleId, body.language, false)).imageUrl;
+        } catch (e) {
+          await addCredits(user.id, CREDIT_COSTS.STORY_SCENE_IMAGE, "Refund: logo-plek vrijmaken mislukt").catch(() => {});
+          throw e;
+        }
+      }
+      try {
+        const [beeldBuf, logoBuf] = await Promise.all([haal(basis), haal(referencePhoto)]);
+        const uit = await logoOpBeeld(beeldBuf, logoBuf, {
+          x: plan.logo_x,
+          y: plan.logo_y,
+          grootte: plan.logo_grootte,
+          achtergrond_weg: !(await heeftDoorzichtigheid(logoBuf)),
+        });
+        const imageUrl = await uploadNaarOpslag(user.id, uit, "png", "image/png");
+        return NextResponse.json({
+          action: "edit",
+          gelukt: true,
+          reply: `${plan.reply} Je originele logo staat er nu precies op${betaald ? "" : " (gratis)"}. Staat het niet goed? Zeg bijvoorbeeld "iets kleiner" of "meer naar links".`,
+          imageUrl,
+          labels: plan.labels,
+          referencePhotoUrl: referencePhoto,
+        });
+      } catch (e) {
+        if (betaald) await addCredits(user.id, CREDIT_COSTS.STORY_SCENE_IMAGE, "Refund: logo plakken mislukt").catch(() => {});
+        throw e;
+      }
+    }
+    if (plan.action === "logo") plan.action = source ? "edit" : "regenerate";
 
     const credit = await deductCredits(user.id, CREDIT_COSTS.STORY_SCENE_IMAGE, "Story scene-beeld (chat)");
     if (!credit.success) {

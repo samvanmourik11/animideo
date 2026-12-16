@@ -16,7 +16,7 @@ import { openai } from "@/lib/openai";
 // het bestaande beeld (of als regeneratie wanneer er nog geen beeld is), zodat de
 // gebruiker nooit vastloopt op een kapotte classificatie.
 
-export type SceneChatAction = "edit" | "regenerate" | "none";
+export type SceneChatAction = "edit" | "regenerate" | "none" | "logo";
 
 export interface SceneChatPlan {
   action: SceneChatAction;
@@ -35,14 +35,21 @@ export interface SceneChatPlan {
    * twee op zes van de zes ging (commit bc73269).
    */
   controle: string;
+  /** Alleen bij "logo": midden van het logo in % van breedte/hoogte, en breedte in %. */
+  logo_x: number;
+  logo_y: number;
+  logo_grootte: number;
 }
 
 const PLAN_SCHEMA = {
   type: "object",
   additionalProperties: false,
-  required: ["action", "instruction", "illustration", "labels", "reply", "controle"],
+  required: ["action", "instruction", "illustration", "labels", "reply", "controle", "logo_x", "logo_y", "logo_grootte"],
   properties: {
-    action: { type: "string", enum: ["edit", "regenerate", "none"] },
+    action: { type: "string", enum: ["edit", "regenerate", "none", "logo"] },
+    logo_x: { type: "number" },
+    logo_y: { type: "number" },
+    logo_grootte: { type: "number" },
     instruction: { type: "string" },
     illustration: { type: "string" },
     labels: { type: "array", items: { type: "string" } },
@@ -75,7 +82,14 @@ WAT EEN BEWERKING NIET KAN: iets verplaatsen, groter of kleiner maken, iemand er
 
 "controle": één korte kijkvraag in het ENGELS waarmee achteraf te zien is of de wens is uitgevoerd, geformuleerd zodat "yes" betekent dat het goed is ("Is the roof of the house blue?"). Vraag alleen naar wat de gebruiker vroeg, niet naar de rest van het beeld, en niet naar iets dat je op een plaatje niet zeker kunt zien (geen merknamen, geen precieze maten). Kun je het niet zichtbaar controleren, laat dan leeg ("").
 
-REFERENTIEFOTO: is er een foto meegestuurd, dan toont die een ECHT product, logo of object dat in het beeld moet kloppen. Verwerk dat expliciet in je instructie ("replace the logo on the car door with the logo from the provided reference photo, keeping the same size and position") en kies vrijwel altijd "edit".`;
+REFERENTIEFOTO: is er een foto meegestuurd, dan toont die een ECHT product of object dat in het beeld moet kloppen. Verwerk dat expliciet in je instructie en kies vrijwel altijd "edit".
+
+LOGO'S: een beeldmodel tekent een logo altijd na en maakt er iets anders van. Is de referentiefoto een LOGO (of vraagt de gebruiker om het logo van een eerder meegestuurde foto) en moet dat logo in beeld, kies dan "logo": wij plakken het echte bestand er dan ongewijzigd op.
+- "logo_x" en "logo_y": waar het MIDDEN van het logo komt, in procenten van de breedte en hoogte van het beeld (0-100), op een rustige plek of op het vlak dat de gebruiker noemt (uithangbord, gevel, autodeur, scherm). Kijk naar het beeld.
+- "logo_grootte": de breedte van het logo in procenten van de beeldbreedte (meestal 10-30), passend bij dat vlak.
+- "instruction": bijna altijd leeg (""). ALLEEN als je in het huidige beeld op precies die plek duidelijk een bestaand logo, merkteken of tekst ZIET dat door het nieuwe logo vervangen moet worden (bijv. een verzonnen logo op het uithangbord), schrijf je een ENGELSE instructie die alleen dat weghaalt en het vlak leeg en effen laat ("remove the logo from the shop sign, leaving the sign plain and empty; keep everything else identical"). Zie je daar niets, of twijfel je: leeg laten ("") — dat bespaart de gebruiker een credit.
+- "controle": leeg ("").
+Bij andere acties vul je logo_x, logo_y en logo_grootte met 0.`;
 
 // ---------------------------------------------------------------------------
 // DE CHAT IN DE OVERHEIDSMODUS.
@@ -209,6 +223,8 @@ export async function planSceneChat(input: {
   hasImage: boolean;
   /** Stuurde de gebruiker een referentiefoto mee bij dit bericht? */
   hasPhoto: boolean;
+  /** Hangt er al een eerder meegestuurde foto aan deze scene? */
+  hasEarlierPhoto?: boolean;
   /** De vaste cast van het verhaal, zodat een nieuwe briefing dezelfde mensen houdt. */
   cast?: { name: string; role: string; appearance: string }[];
   /** Beeldmodus: in "overheid" is een beeld een diagram, geen scène op een plek. */
@@ -225,8 +241,8 @@ export async function planSceneChat(input: {
   const message = input.message.trim();
   // Zonder beeld valt er niets te bewerken: dan is elk verzoek een nieuw beeld.
   const fallback: SceneChatPlan = input.hasImage
-    ? { action: "edit", instruction: message, illustration: "", labels: input.labels ?? [], reply: "Ik pas het beeld aan.", controle: "" }
-    : { action: "regenerate", instruction: "", illustration: input.brief || message, labels: input.labels ?? [], reply: "Ik maak het beeld.", controle: "" };
+    ? { action: "edit", instruction: message, illustration: "", labels: input.labels ?? [], reply: "Ik pas het beeld aan.", controle: "", logo_x: 0, logo_y: 0, logo_grootte: 0 }
+    : { action: "regenerate", instruction: "", illustration: input.brief || message, labels: input.labels ?? [], reply: "Ik maak het beeld.", controle: "", logo_x: 0, logo_y: 0, logo_grootte: 0 };
   if (!message) return { ...fallback, action: "none", reply: "Typ wat er aan het beeld moet veranderen." };
 
   try {
@@ -259,7 +275,7 @@ ${input.brief || "(nog geen briefing — deze scene heeft nog geen beeld)"}
 """
 
 STATUS: ${input.hasImage ? "de scene heeft al een beeld" : "de scene heeft NOG GEEN beeld — kies dus \"regenerate\""}.
-REFERENTIEFOTO MEEGESTUURD: ${input.hasPhoto ? "ja" : "nee"}.
+REFERENTIEFOTO MEEGESTUURD: ${input.hasPhoto ? "ja" : "nee"}.${input.hasEarlierPhoto && !input.hasPhoto ? " (Er hangt wel een eerder meegestuurde foto aan deze scene.)" : ""}
 HUIDIGE TEKST IN BEELD: ${(input.labels ?? []).length ? (input.labels ?? []).map((l) => `"${l}"`).join(", ") : "(geen)"}.
 ${verloop ? `\nEERDER IN DIT GESPREK:\n${verloop}\n` : ""}
 NIEUW BERICHT VAN DE GEBRUIKER:
@@ -292,7 +308,7 @@ ${message.slice(0, 2000)}
 
     const parsed = JSON.parse(completion.choices[0]?.message?.content ?? "{}") as Partial<SceneChatPlan>;
     const action: SceneChatAction =
-      parsed.action === "edit" || parsed.action === "regenerate" || parsed.action === "none" ? parsed.action : fallback.action;
+      parsed.action === "edit" || parsed.action === "regenerate" || parsed.action === "none" || parsed.action === "logo" ? parsed.action : fallback.action;
     const plan: SceneChatPlan = {
       action,
       instruction: (parsed.instruction ?? "").trim(),
@@ -309,7 +325,14 @@ ${message.slice(0, 2000)}
         .slice(0, 3),
       reply: (parsed.reply ?? "").trim() || fallback.reply,
       controle: (parsed.controle ?? "").trim().slice(0, 300),
+      logo_x: Number(parsed.logo_x) || 50,
+      logo_y: Number(parsed.logo_y) || 50,
+      logo_grootte: Number(parsed.logo_grootte) || 20,
     };
+    // Een logo plakken kan alleen op een bestaand beeld.
+    if (plan.action === "logo" && !input.hasImage) {
+      return { ...plan, action: "regenerate", instruction: "", illustration: plan.illustration || input.brief || message };
+    }
 
     // Vangnetten. Een bewerking zonder bronbeeld kan niet, en een lege instructie
     // levert een lege edit op: in beide gevallen terugvallen op een nieuw beeld.
